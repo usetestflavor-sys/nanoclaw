@@ -9,5 +9,8 @@
 
 // telegram
 
+// wechat
+import './wechat.js';
+
 // whatsapp
 import './whatsapp.js';
