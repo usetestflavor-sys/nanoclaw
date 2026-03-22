@@ -19,6 +19,7 @@ import {
 import { GroupQueue } from './group-queue.js';
 import { resolveGroupFolderPath } from './group-folder.js';
 import { logger } from './logger.js';
+import { classifyTask, getModelForTask } from './task-classifier.js';
 import { RegisteredGroup, ScheduledTask } from './types.js';
 
 /**
@@ -169,6 +170,9 @@ async function runTask(
   };
 
   try {
+    const taskType = classifyTask(task.prompt);
+    const model = getModelForTask(taskType);
+
     const output = await runContainerAgent(
       group,
       {
@@ -179,6 +183,7 @@ async function runTask(
         isMain,
         isScheduledTask: true,
         assistantName: ASSISTANT_NAME,
+        model: model || undefined,
       },
       (proc, containerName) =>
         deps.onProcess(task.chat_jid, proc, containerName, task.group_folder),

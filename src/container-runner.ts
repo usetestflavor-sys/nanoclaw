@@ -41,6 +41,7 @@ export interface ContainerInput {
   isMain: boolean;
   isScheduledTask?: boolean;
   assistantName?: string;
+  model?: string;
 }
 
 export interface ContainerOutput {
@@ -238,6 +239,9 @@ function buildContainerArgs(
     args.push('-e', 'CLAUDE_CODE_OAUTH_TOKEN=placeholder');
   }
 
+  // Nowledge Mem: route nmem CLI to the host's local server
+  args.push('-e', `NMEM_API_URL=http://${CONTAINER_HOST_GATEWAY}:14242`);
+
   // Runtime-specific args for host gateway resolution
   args.push(...hostGatewayArgs());
 
@@ -279,6 +283,17 @@ export async function runContainerAgent(
   const safeName = group.folder.replace(/[^a-zA-Z0-9-]/g, '-');
   const containerName = `nanoclaw-${safeName}-${Date.now()}`;
   const containerArgs = buildContainerArgs(mounts, containerName);
+
+  // Inject model override if specified by task classifier
+  if (input.model) {
+    // Insert before the image name (last element)
+    containerArgs.splice(
+      containerArgs.length - 1,
+      0,
+      '-e',
+      `CLAUDE_MODEL=${input.model}`,
+    );
+  }
 
   logger.debug(
     {

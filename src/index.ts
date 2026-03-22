@@ -58,6 +58,7 @@ import {
   shouldDropMessage,
 } from './sender-allowlist.js';
 import { startSchedulerLoop } from './task-scheduler.js';
+import { classifyTask, getModelForTask } from './task-classifier.js';
 import { Channel, NewMessage, RegisteredGroup } from './types.js';
 import { logger } from './logger.js';
 
@@ -311,6 +312,12 @@ async function runAgent(
     : undefined;
 
   try {
+    const taskType = classifyTask(prompt);
+    const model = getModelForTask(taskType);
+    if (model) {
+      logger.info({ group: group.name, taskType, model }, 'Task classified');
+    }
+
     const output = await runContainerAgent(
       group,
       {
@@ -320,6 +327,7 @@ async function runAgent(
         chatJid,
         isMain,
         assistantName: ASSISTANT_NAME,
+        model: model || undefined,
       },
       (proc, containerName) =>
         queue.registerProcess(chatJid, proc, containerName, group.folder),

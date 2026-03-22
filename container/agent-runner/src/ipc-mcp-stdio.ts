@@ -9,6 +9,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
+import { execSync } from 'child_process';
 import { CronExpressionParser } from 'cron-parser';
 
 const IPC_DIR = '/workspace/ipc';
@@ -330,6 +331,71 @@ Use available_groups.json to find the JID for a group. The folder name must be c
     return {
       content: [{ type: 'text' as const, text: `Group "${args.name}" registered. It will start receiving messages immediately.` }],
     };
+  },
+);
+
+// --- Nowledge Mem tools ---
+// nmem CLI talks to the host's Nowledge Mem server via NMEM_API_URL
+
+function nmemCmd(args: string): string {
+  const apiUrl = process.env.NMEM_API_URL;
+  const prefix = apiUrl ? `nmem --json --api-url "${apiUrl}"` : 'nmem --json';
+  try {
+    return execSync(`${prefix} ${args}`, { encoding: 'utf-8', timeout: 15000 });
+  } catch (err) {
+    const msg = err instanceof Error ? (err as { stderr?: string }).stderr || err.message : String(err);
+    return JSON.stringify({ error: msg });
+  }
+}
+
+server.tool(
+  'memory_search',
+  'Search your Nowledge Mem knowledge base. Returns memories matching the query across all your AI tools and captured content.',
+  {
+    query: z.string().describe('Search query'),
+    limit: z.number().optional().default(5).describe('Max results (default: 5)'),
+    mode: z.enum(['normal', 'deep']).optional().default('normal').describe('normal=fast, deep=Graph+LLM enhanced'),
+  },
+  async (args) => {
+    const limitArg = args.limit ? `-n ${args.limit}` : '';
+    const modeArg = args.mode === 'deep' ? '--mode deep' : '';
+    const result = nmemCmd(`memories search ${limitArg} ${modeArg} "${args.query.replace(/"/g, '\\"')}"`);
+    return { content: [{ type: 'text' as const, text: result }] };
+  },
+);
+
+server.tool(
+  'memory_save',
+  'Save a new memory to Nowledge Mem. Use this to persist important facts, decisions, preferences, or context that should be available across all AI tools.',
+  {
+    content: z.string().describe('The memory content to save'),
+    title: z.string().optional().describe('Short title for the memory'),
+    importance: z.number().optional().describe('Importance 0.0-1.0 (default: 0.5)'),
+    labels: z.array(z.string()).optional().describe('Labels/tags for categorization'),
+    unit_type: z.enum(['fact', 'preference', 'decision', 'plan', 'procedure', 'learning', 'context', 'event']).optional().default('fact').describe('Knowledge unit type'),
+  },
+  async (args) => {
+    let cmd = `memories add "${args.content.replace(/"/g, '\\"')}"`;
+    if (args.title) cmd += ` -t "${args.title.replace(/"/g, '\\"')}"`;
+    if (args.importance !== undefined) cmd += ` -i ${args.importance}`;
+    if (args.labels) for (const l of args.labels) cmd += ` -l "${l.replace(/"/g, '\\"')}"`;
+    if (args.unit_type) cmd += ` --unit-type ${args.unit_type}`;
+    cmd += ' -s nanoclaw';
+    const result = nmemCmd(cmd);
+    return { content: [{ type: 'text' as const, text: result }] };
+  },
+);
+
+server.tool(
+  'memory_working',
+  'Read the daily working memory surface — your current focus, active projects, and priorities.',
+  {
+    date: z.string().optional().describe('Read archived WM for a specific date (YYYY-MM-DD). Omit for today.'),
+  },
+  async (args) => {
+    const dateArg = args.date ? `--date ${args.date}` : '';
+    const result = nmemCmd(`working-memory read ${dateArg}`);
+    return { content: [{ type: 'text' as const, text: result }] };
   },
 );
 
