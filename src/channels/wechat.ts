@@ -2,7 +2,11 @@ import fs from 'fs';
 import path from 'path';
 
 // Isolate WeChat SDK state from OpenClaw — use NanoClaw's own store directory
-process.env.OPENCLAW_STATE_DIR = path.resolve(process.cwd(), 'store', 'wechat-sdk');
+process.env.OPENCLAW_STATE_DIR = path.resolve(
+  process.cwd(),
+  'store',
+  'wechat-sdk',
+);
 
 import { ASSISTANT_NAME, STORE_DIR } from '../config.js';
 import { logger } from '../logger.js';
@@ -95,9 +99,16 @@ export class WeChatChannel implements Channel {
     });
   }
 
-  private async handleInbound(
-    request: { conversationId: string; text: string; media?: { type: string; filePath: string; mimeType: string; fileName?: string } },
-  ): Promise<{ text?: string }> {
+  private async handleInbound(request: {
+    conversationId: string;
+    text: string;
+    media?: {
+      type: string;
+      filePath: string;
+      mimeType: string;
+      fileName?: string;
+    };
+  }): Promise<{ text?: string }> {
     const conversationId = request.conversationId;
     const jid = `wx:${conversationId}`;
     const timestamp = new Date().toISOString();
@@ -156,7 +167,10 @@ export class WeChatChannel implements Channel {
       clearTimeout(pending.timer);
       this.pendingResponses.delete(jid);
       pending.resolve(prefixed);
-      logger.info({ jid, length: prefixed.length }, 'WeChat message sent via chat response');
+      logger.info(
+        { jid, length: prefixed.length },
+        'WeChat message sent via chat response',
+      );
       return;
     }
 
